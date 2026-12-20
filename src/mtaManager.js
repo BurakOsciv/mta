@@ -528,22 +528,23 @@ ${stderr || ''}`;
     if (!secret) {
       throw new Error('Enter your Playit.gg Secret Key first.');
     }
-    const secretFile = path.join(config.toolsDir, 'playit.secret');
-    fs.writeFileSync(secretFile, secret, { mode: 0o600, encoding: 'utf8' });
+    const secretFile = path.join(config.toolsDir, 'playit.toml');
+    fs.writeFileSync(secretFile, `secret_key = "${secret.replace(/"/g, '')}"\n`, { mode: 0o600, encoding: 'utf8' });
 
     this.playitStatus = 'running';
     this.pushPlayitLog('Starting Playit.gg tunnel agent...');
     logAudit(actor, 'playit_start', 'Started Playit.gg tunnel agent');
 
-    // Detect playit flag style gracefully via --secret / --secret_path
+    // Detect playit flag style gracefully: prefer --secret (raw key) or TOML --secret_path
     execFile(bin, ['--help'], { timeout: 3000 }, (err, stdout, stderr) => {
-      const helpText = `${stdout || ''}
-${stderr || ''}`;
-      const args = helpText.includes('--secret_path')
-        ? ['--secret_path', secretFile]
-        : helpText.includes('--secret')
-          ? ['--secret', secret]
+      const helpText = `${stdout || ''}\n${stderr || ''}`;
+      const hasRawSecretFlag = /--secret(?![_a-z])/i.test(helpText);
+      const args = hasRawSecretFlag
+        ? ['--secret', secret]
+        : helpText.includes('--secret_path')
+          ? ['--secret_path', secretFile]
           : [];
+      this.pushPlayitLog(`Using agent mode: ${hasRawSecretFlag ? '--secret' : args[0] || 'SECRET_KEY env'}`);
       const env = { ...process.env, SECRET_KEY: secret };
       const proc = spawn(bin, args, { env, cwd: config.toolsDir });
       this.playitProcess = proc;
@@ -712,7 +713,8 @@ ${stderr || ''}`;
     const ports = this.getConfiguredPorts();
     const settings = getSettings();
     const uptimeSec = this.startedAt && this.process ? Math.floor((Date.now() - this.startedAt) / 1000) : 0;
-    const effectiveHost = settings.publicAddressOverride || this.publicIpCache.ip || config.env.publicDomain || '';
+    // On Railway, raw container egress IP blocks inbound UDP, so only show host once tunnel/override is configured
+    const effectiveHost = settings.publicAddressOverride || (config.env.isRailway ? '' : (this.publicIpCache.ip || config.env.publicDomain || ''));
     const effectiveGamePort = parseInt(settings.publicGamePortOverride, 10) || ports.gamePort;
     const effectiveHttpPort = parseInt(settings.publicHttpPortOverride, 10) || ports.httpPort;
 
