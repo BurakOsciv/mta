@@ -94,20 +94,40 @@ function escapeRegex(str) {
 function updateMtaConfig(rawXml, updates = {}) {
   let xml = rawXml && rawXml.trim() ? rawXml : createDefaultMtaConfig({});
 
+  // Split into alternating [nonComment, comment, nonComment, ...] segments so
+  // tags mentioned inside <!-- ... --> (like "if <httpserver>1</httpserver>") are NEVER matched!
+  const parts = xml.split(/(<!--[\s\S]*?-->)/g);
+
   for (const key of MTA_CONFIG_KEYS) {
     if (updates[key] === undefined) continue;
     const val = escapeXml(updates[key]);
     const tagRe = new RegExp(`(<${escapeRegex(key)}(?:\\s[^>]*)?>)([\\s\\S]*?)(<\\/${escapeRegex(key)}>)`, 'i');
-    if (tagRe.test(xml)) {
-      xml = xml.replace(tagRe, `$1${val}$3`);
-    } else if (/<\/config>/i.test(xml)) {
-      xml = xml.replace(/<\/config>/i, `    <${key}>${val}</${key}>\n</config>`);
-    } else {
-      xml += `\n<${key}>${val}</${key}>`;
+    let replaced = false;
+
+    for (let i = 0; i < parts.length; i += 2) {
+      if (tagRe.test(parts[i])) {
+        parts[i] = parts[i].replace(tagRe, `$1${val}$3`);
+        replaced = true;
+        break;
+      }
+    }
+
+    if (!replaced) {
+      let inserted = false;
+      for (let i = parts.length - 1; i >= 0; i--) {
+        if (i % 2 === 0 && /<\/config>/i.test(parts[i])) {
+          parts[i] = parts[i].replace(/<\/config>/i, `    <${key}>${val}</${key}>\n</config>`);
+          inserted = true;
+          break;
+        }
+      }
+      if (!inserted) {
+        parts.push(`\n<${key}>${val}</${key}>`);
+      }
     }
   }
 
-  return xml;
+  return parts.join('');
 }
 
 function setAutoStartResource(rawXml, resourceName, enabled, isProtected = false) {
