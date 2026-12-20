@@ -1,0 +1,22 @@
+{
+  "name": "mta-cloud-panel",
+  "version": "1.0.0",
+  "description": "Lemehost-style web control panel and 24/7 Docker host for Multi Theft Auto: San Andreas (MTA:SA) servers",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16",
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "fast-xml-parser": "^4.5.0",
+    "multer": "^1.4.5-lts.2",
+    "ws": "^8.18.0"
+  }
+}

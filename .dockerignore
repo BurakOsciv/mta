@@ -1,0 +1,10 @@
+node_modules
+data
+.git
+.env
+*.log
+*.zip
+*.bat
+npm-debug.log*
+.DS_Store
+Thumbs.db
